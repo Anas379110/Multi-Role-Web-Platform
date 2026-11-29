@@ -1,7 +1,7 @@
 # Multi-Role and Permission Web Platform
 **Multi-Role Business Web Application Platform** · Category: Web / App
 
-> This project is for a specific company/client, and the source code is not public.
+> The source code is not published in this repository.
 
 ## Project Overview
 Multi-role platform (manager, employee, client) with 99.8% uptime.
