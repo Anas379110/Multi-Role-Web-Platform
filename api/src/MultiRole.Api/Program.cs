@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MultiRole.Api.Auth;
+using MultiRole.Api.Cache;
 using MultiRole.Api.Data;
 using MultiRole.Api.Domain;
+using TaskStatus = MultiRole.Api.Domain.TaskStatus;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,6 +40,16 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddHealthChecks();
 builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer?>(_ =>
+{
+    var cs = builder.Configuration["Redis:ConnectionString"];
+    if (string.IsNullOrWhiteSpace(cs)) return null;
+    var options = StackExchange.Redis.ConfigurationOptions.Parse(cs);
+    options.AbortOnConnectFail = false;
+    options.ConnectTimeout = 3000;
+    return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+});
+builder.Services.AddSingleton<DashboardCache>();
 
 var connectionString = builder.Configuration.GetConnectionString("Postgres");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -239,10 +251,210 @@ notifications.MapPost("/{id:guid}/read", async (Guid id, HttpContext http, AppDb
     return Results.NoContent();
 });
 
-app.Run();
+var projects = app.MapGroup("/projects").RequireAuthorization();
+
+projects.MapGet("/", (HttpContext http, AppDbContext db) =>
+{
+    var role = http.User.Role();
+    var query = db.Projects.AsQueryable();
+    if (role == "Employee")
+    {
+        var userId = http.User.UserId();
+        var assignedIds = db.ProjectAssignments.Where(a => a.EmployeeId == userId).Select(a => a.ProjectId);
+        query = query.Where(p => assignedIds.Contains(p.Id));
+    }
+    return Results.Ok(query.OrderByDescending(p => p.CreatedAt).AsEnumerable()
+        .Select(p => new ProjectDto(p.Id, p.Name, p.Description, p.Status.ToString(), p.Progress)).ToList());
+});
+
+projects.MapPost("/", async (CreateProjectRequest request, AppDbContext db) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Name))
+        return Results.BadRequest(new { error = "A name is required." });
+    var project = new Project { Name = request.Name.Trim(), Description = request.Description?.Trim() ?? "" };
+    db.Projects.Add(project);
+    await db.SaveChangesAsync();
+    return Results.Created($"/projects/{project.Id}", new ProjectDto(project.Id, project.Name, project.Description, project.Status.ToString(), project.Progress));
+}).RequireAuthorization("ManagerOrAdmin");
+
+projects.MapPatch("/{id:guid}", async (Guid id, UpdateProjectRequest request, AppDbContext db) =>
+{
+    var project = await db.Projects.FindAsync(id);
+    if (project is null) return Results.NotFound();
+    if (request.Progress is { } progress)
+    {
+        if (progress < 0 || progress > 100)
+            return Results.BadRequest(new { error = "Progress must be between 0 and 100." });
+        project.Progress = progress;
+    }
+    if (request.Status is { } status)
+    {
+        if (!Enum.TryParse<ProjectStatus>(status, ignoreCase: true, out var parsed))
+            return Results.BadRequest(new { error = "Unknown status." });
+        project.Status = parsed;
+    }
+    project.UpdatedAt = DateTime.UtcNow;
+    await db.SaveChangesAsync();
+    return Results.Ok(new ProjectDto(project.Id, project.Name, project.Description, project.Status.ToString(), project.Progress));
+}).RequireAuthorization("ManagerOrAdmin");
+
+projects.MapPost("/{id:guid}/assign", async (Guid id, AssignRequest request, AppDbContext db) =>
+{
+    var project = await db.Projects.FindAsync(id);
+    if (project is null) return Results.NotFound(new { error = "Unknown project." });
+    var employee = await db.Users.FindAsync(request.EmployeeId);
+    if (employee is null || employee.Role != Role.Employee)
+        return Results.BadRequest(new { error = "Unknown employee." });
+    if (db.ProjectAssignments.Any(a => a.ProjectId == id && a.EmployeeId == request.EmployeeId))
+        return Results.Conflict(new { error = "Employee is already assigned." });
+    db.ProjectAssignments.Add(new ProjectAssignment
+    {
+        ProjectId = id,
+        EmployeeId = request.EmployeeId,
+        RoleOnProject = request.RoleOnProject?.Trim() ?? "",
+    });
+    db.Notifications.Add(new Notification
+    {
+        UserId = request.EmployeeId,
+        Type = "project_assignment",
+        Message = $"You were assigned to project {project.Name}.",
+    });
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+}).RequireAuthorization("ManagerOrAdmin");
+
+projects.MapPost("/{id:guid}/tasks", async (Guid id, CreateTaskRequest request, HttpContext http, AppDbContext db, DashboardCache cache) =>
+{
+    var project = await db.Projects.FindAsync(id);
+    if (project is null) return Results.NotFound(new { error = "Unknown project." });
+    var assignee = await db.Users.FindAsync(request.AssigneeId);
+    if (assignee is null) return Results.BadRequest(new { error = "Unknown assignee." });
+    if (string.IsNullOrWhiteSpace(request.Title))
+        return Results.BadRequest(new { error = "A title is required." });
+    var task = new ProjectTask
+    {
+        ProjectId = id,
+        AssigneeId = request.AssigneeId,
+        Title = request.Title.Trim(),
+        DueDate = request.DueDate,
+    };
+    db.ProjectTasks.Add(task);
+    db.Notifications.Add(new Notification
+    {
+        UserId = request.AssigneeId,
+        Type = "task_assigned",
+        Message = $"New task in {project.Name}: {task.Title}.",
+    });
+    await db.SaveChangesAsync();
+    await cache.Invalidate(request.AssigneeId);
+    return Results.Created($"/tasks/{task.Id}", new TaskDto(task.Id, task.ProjectId, task.Title, task.Status.ToString(), task.DueDate));
+}).RequireAuthorization("ManagerOrAdmin");
+
+var tasks = app.MapGroup("/tasks").RequireAuthorization();
+
+tasks.MapGet("/mine", (HttpContext http, AppDbContext db) =>
+{
+    var userId = http.User.UserId();
+    return Results.Ok(db.ProjectTasks.Where(t => t.AssigneeId == userId)
+        .OrderBy(t => t.DueDate).AsEnumerable()
+        .Select(t => new TaskDto(t.Id, t.ProjectId, t.Title, t.Status.ToString(), t.DueDate)).ToList());
+});
+
+tasks.MapPatch("/{id:guid}/status", async (Guid id, UpdateTaskStatusRequest request, HttpContext http, AppDbContext db, DashboardCache cache) =>
+{
+    if (!Enum.TryParse<TaskStatus>(request.Status, ignoreCase: true, out var status))
+        return Results.BadRequest(new { error = "Unknown status." });
+    var task = await db.ProjectTasks.FindAsync(id);
+    if (task is null) return Results.NotFound();
+    var userId = http.User.UserId();
+    var role = http.User.Role();
+    if (task.AssigneeId != userId && role is not ("Manager" or "Admin"))
+        return Results.Forbid();
+    task.Status = status;
+    await db.SaveChangesAsync();
+    await cache.Invalidate(task.AssigneeId);
+    return Results.Ok(new TaskDto(task.Id, task.ProjectId, task.Title, task.Status.ToString(), task.DueDate));
+});
+
+app.MapGet("/dashboard/mine", async (HttpContext http, AppDbContext db, DashboardCache cache) =>
+{
+    var userId = http.User.UserId();
+    var cached = await cache.Get(userId);
+    if (cached is not null) return Results.Content(cached, "application/json");
+
+    var role = http.User.Role() ?? "Customer";
+    object payload = role switch
+    {
+        "Admin" => new
+        {
+            role,
+            users = db.Users.Count(),
+            products = db.Products.Count(p => p.Active),
+            pendingRequests = db.ServiceRequests.Count(r => r.Status == RequestStatus.Pending),
+            activeProjects = db.Projects.Count(p => p.Status == ProjectStatus.Active),
+        },
+        "Manager" => new
+        {
+            role,
+            pendingRequests = db.ServiceRequests.Count(r => r.Status == RequestStatus.Pending),
+            activeProjects = db.Projects.Count(p => p.Status == ProjectStatus.Active),
+            openTasks = db.ProjectTasks.Count(t => t.Status != TaskStatus.Done),
+        },
+        "Employee" => new
+        {
+            role,
+            openTasks = db.ProjectTasks.Count(t => t.AssigneeId == userId && t.Status != TaskStatus.Done),
+            projects = db.ProjectAssignments.Count(a => a.EmployeeId == userId),
+            unreadNotifications = db.Notifications.Count(n => n.UserId == userId && !n.Read),
+        },
+        _ => new
+        {
+            role,
+            myRequests = db.ServiceRequests.Count(r => r.CustomerId == userId),
+            pendingRequests = db.ServiceRequests.Count(r => r.CustomerId == userId && r.Status == RequestStatus.Pending),
+            unreadNotifications = db.Notifications.Count(n => n.UserId == userId && !n.Read),
+        },
+    };
+    var json = System.Text.Json.JsonSerializer.Serialize(payload);
+    await cache.Set(userId, json);
+    return Results.Content(json, "application/json");
+});
+
+var reports = app.MapGroup("/reports").RequireAuthorization("ManagerOrAdmin");
+
+reports.MapPost("/generate", async (HttpContext http, AppDbContext db) =>
+{
+    var role = http.User.Role() ?? "Manager";
+    var scope = role == "Admin" ? "Admin" : "Manager";
+    var entries = new[]
+    {
+        new DashboardReport { RoleScope = scope, MetricKey = "pending_requests", Value = db.ServiceRequests.Count(r => r.Status == RequestStatus.Pending).ToString() },
+        new DashboardReport { RoleScope = scope, MetricKey = "active_projects", Value = db.Projects.Count(p => p.Status == ProjectStatus.Active).ToString() },
+        new DashboardReport { RoleScope = scope, MetricKey = "open_tasks", Value = db.ProjectTasks.Count(t => t.Status != TaskStatus.Done).ToString() },
+        new DashboardReport { RoleScope = scope, MetricKey = "total_users", Value = db.Users.Count().ToString() },
+    };
+    db.DashboardReports.AddRange(entries);
+    await db.SaveChangesAsync();
+    return Results.Ok(entries.Select(e => new ReportDto(e.MetricKey, e.Value, e.GeneratedAt)));
+});
+
+reports.MapGet("/", (AppDbContext db) =>
+    Results.Ok(db.DashboardReports.OrderByDescending(r => r.GeneratedAt).Take(100)
+        .Select(r => new ReportDto(r.MetricKey, r.Value, r.GeneratedAt)).ToList()));
 
 static ServiceRequestDto ToDto(ServiceRequest r, string productName) =>
     new(r.Id, r.CustomerId, productName, r.Quantity, r.Status.ToString(), r.CreatedAt);
+
+app.Run();
+
+public sealed record CreateProjectRequest(string Name, string? Description);
+public sealed record UpdateProjectRequest(int? Progress, string? Status);
+public sealed record AssignRequest(Guid EmployeeId, string? RoleOnProject);
+public sealed record CreateTaskRequest(string Title, Guid AssigneeId, DateTime? DueDate);
+public sealed record UpdateTaskStatusRequest(string Status);
+public sealed record ProjectDto(Guid Id, string Name, string Description, string Status, int Progress);
+public sealed record TaskDto(Guid Id, Guid ProjectId, string Title, string Status, DateTime? DueDate);
+public sealed record ReportDto(string MetricKey, string Value, DateTime GeneratedAt);
 
 public sealed record CreateProductRequest(string Name, string? Description, decimal Price);
 public sealed record ProductSummary(Guid Id, string Name, string Description, decimal Price);
