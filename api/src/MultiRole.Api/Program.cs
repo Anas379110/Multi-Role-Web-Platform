@@ -229,6 +229,7 @@ requests.MapGet("/mine", (HttpContext http, AppDbContext db) =>
         ?? http.User.FindFirst("sub")!.Value);
     return Results.Ok(db.ServiceRequests.Where(r => r.CustomerId == customerId)
         .OrderByDescending(r => r.CreatedAt)
+        .Include(r => r.Product)
         .AsEnumerable()
         .Select(r => ToDto(r, r.Product.Name))
         .ToList());
@@ -236,6 +237,7 @@ requests.MapGet("/mine", (HttpContext http, AppDbContext db) =>
 
 requests.MapGet("/", (AppDbContext db) =>
     Results.Ok(db.ServiceRequests.OrderByDescending(r => r.CreatedAt)
+        .Include(r => r.Product)
         .AsEnumerable()
         .Select(r => ToDto(r, r.Product.Name))
         .ToList()))
