@@ -48,7 +48,7 @@ export default function ManageRequestsPage() {
               <div>
                 <strong>{productLabel(r.product, t)}</strong> × {r.quantity}{' '}
                 <span className={`badge ${r.status === 'Approved' ? 'badge-success' : r.status === 'Rejected' ? 'badge-danger' : 'badge-warning'}`}>{statusLabel(r.status, t)}</span>
-                <div className="muted">{t('customer')}: {r.customerName || r.customerId.slice(0, 8)} · {new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(r.createdAt))}</div>
+                <div className="muted">{t('customer')}: <bdi>{r.customerName || r.customerId.slice(0, 8)}</bdi> · <bdi>{new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(r.createdAt))}</bdi></div>
               </div>
               <button type="button" className="button button-secondary" onClick={() => setOpen(open === r.id ? null : r.id)}>
                 {t('comments')}

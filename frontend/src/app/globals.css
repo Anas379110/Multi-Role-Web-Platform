@@ -135,7 +135,8 @@ html[dir='rtl'] .field select, html[dir='rtl'] select.styled { background-positi
 .muted { color: var(--color-muted); }
 
 /* ── Stat cards ── */
-.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--space-4); margin: var(--space-6) 0; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--space-4); margin: var(--space-6) 0; align-items: stretch; }
+.grid-cards > .card + .card { margin-top: 0; }
 .stat {
   background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-5, 1.25rem); box-shadow: var(--shadow-sm);
