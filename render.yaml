@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: multirole-api
+    runtime: docker
+    rootDir: api
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: Jwt__SigningKey
+        sync: false
+      - key: Jwt__Issuer
+        value: multirole-api
+      - key: Jwt__Audience
+        value: multirole-web
+      - key: ConnectionStrings__Postgres
+        sync: false
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Seed__DemoData
+        value: "false"
+      - key: Telegram__BotToken
+        sync: false
+      - key: Telegram__ChatId
+        sync: false
