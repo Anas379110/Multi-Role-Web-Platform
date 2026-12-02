@@ -7,6 +7,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
 import {getSession, getToken, type Session} from '@/lib/auth';
 import {AppHeader} from '@/components/app-header';
+import {notificationLabel} from '@/lib/labels';
 
 type Notification = { id: string; type: string; message: string; read: boolean; createdAt: string };
 
@@ -33,6 +34,7 @@ function StatIcon({name}: {name: string}) {
 
 export default function DashboardPage() {
   const t = useTranslations('dashboard');
+  const tRoot = useTranslations();
   const locale = useLocale();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -88,7 +90,7 @@ export default function DashboardPage() {
           <div className="list-rows">
             {notifications.data?.map((n) => (
               <div className="list-row" key={n.id}>
-                <span className={n.read ? 'muted' : undefined}>{n.message}</span>
+                <span className={n.read ? 'muted' : undefined}>{notificationLabel(n.message, tRoot, locale)}</span>
                 {!n.read && (
                   <button type="button" className="button button-secondary button-sm" onClick={() => markRead.mutate(n.id)}>
                     {t('markRead')}

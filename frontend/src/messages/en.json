@@ -42,7 +42,12 @@
     },
     "notifications": "Notifications",
     "noNotifications": "No notifications yet.",
-    "markRead": "Mark read"
+    "markRead": "Mark read",
+    "notifComment": "New comment on a request.",
+    "notifApproved": "Your request for {product} was approved.",
+    "notifRejected": "Your request for {product} was rejected.",
+    "notifAssigned": "You were assigned to project {project}.",
+    "notifTask": "New task in {project}: {title}."
   },
   "users": {
     "title": "User management",

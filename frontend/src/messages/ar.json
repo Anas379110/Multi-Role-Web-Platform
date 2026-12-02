@@ -42,7 +42,12 @@
     },
     "notifications": "الإشعارات",
     "noNotifications": "لا توجد إشعارات بعد.",
-    "markRead": "تعليم كمقروء"
+    "markRead": "تعليم كمقروء",
+    "notifComment": "تعليق جديد على أحد الطلبات.",
+    "notifApproved": "تمت الموافقة على طلبك: {product}.",
+    "notifRejected": "تم رفض طلبك: {product}.",
+    "notifAssigned": "تم تعيينك في مشروع {project}.",
+    "notifTask": "مهمة جديدة في {project}: {title}."
   },
   "users": {
     "title": "إدارة المستخدمين",
