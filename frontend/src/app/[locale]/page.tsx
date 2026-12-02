@@ -8,8 +8,9 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
   return (
     <main>
       <h1>{t('title')}</h1>
-      <p>{t('subtitle')}</p>
+      <p className="muted">{t('subtitle')}</p>
       <p>{t('description')}</p>
+      <p><a className="button" href={`/${locale}/login`}>{t('signIn')}</a></p>
     </main>
   );
 }
