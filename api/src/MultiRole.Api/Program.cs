@@ -115,6 +115,11 @@ app.MapPost("/auth/login", async (LoginRequest request, AppDbContext db, JwtToke
     return Results.Ok(new AuthResponse(tokens.CreateToken(user), user.Id, user.Name, user.Email, user.Role.ToString()));
 });
 
+app.MapGet("/users/employees", (AppDbContext db) =>
+    Results.Ok(db.Users.Where(u => u.Role == Role.Employee)
+        .Select(u => new EmployeeSummary(u.Id, u.Name)).ToList()))
+    .RequireAuthorization("ManagerOrAdmin");
+
 var users = app.MapGroup("/users").RequireAuthorization(RolePolicies.Admin);
 
 users.MapGet("/", (AppDbContext db) =>
@@ -521,5 +526,7 @@ public sealed record UserSummary(Guid Id, string Name, string Email, string Role
 public sealed record AddCommentRequest(string Body);
 public sealed record CommentDto(Guid Id, string Author, string Body, DateTime CreatedAt);
 public sealed record AuditDto(string Action, string EntityType, Guid EntityId, string Detail, DateTime CreatedAt);
+
+public sealed record EmployeeSummary(Guid Id, string Name);
 
 public partial class Program { }
