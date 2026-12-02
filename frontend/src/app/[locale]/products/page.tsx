@@ -6,6 +6,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
 import {useSession} from '@/lib/use-session';
 import {AppHeader} from '@/components/app-header';
+import {productLabel} from '@/lib/labels';
 
 type Product = { id: string; name: string; description: string; price: number };
 
@@ -35,13 +36,13 @@ export default function ProductsPage() {
         <div className="page-head">
           <h1>{t('productsTitle')}</h1>
         </div>
-        {products.isPending && <p className="muted">{t('loadingProducts')}</p>}
+        {products.isPending && <p className="loading-line">{t('loadingProducts')}</p>}
         {products.isError && <div className="alert-error" role="alert">{t('productsFailed')}</div>}
         {products.data && products.data.length === 0 && <p className="empty">{t('noProducts')}</p>}
         <div className="grid-cards">
           {products.data?.map((p) => (
-            <div className="card" key={p.id}>
-              <h2>{p.name}</h2>
+            <div className="card product-card" key={p.id}>
+              <h2>{productLabel(p.name, t)}</h2>
               {p.description && <p className="muted">{p.description}</p>}
               <p className="price">{new Intl.NumberFormat(locale, {style: 'currency', currency: 'USD', maximumFractionDigits: 0}).format(p.price)}</p>
               {request.isError && <div className="alert-error" role="alert">{t('requestFailed')}</div>}

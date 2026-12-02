@@ -121,6 +121,18 @@
     "detail": "Detail",
     "time": "Time",
     "description": "Description",
-    "price": "Price"
+    "price": "Price",
+    "statusPending": "Pending",
+    "statusApproved": "Approved",
+    "statusRejected": "Rejected",
+    "statusActive": "Active",
+    "statusOnHold": "On hold",
+    "statusCompleted": "Completed",
+    "statusTodo": "To do",
+    "statusInProgress": "In progress",
+    "statusDone": "Done",
+    "productMonthly": "Monthly operations support",
+    "productAutomation": "Process automation setup",
+    "productAudit": "Operations audit"
   }
 }

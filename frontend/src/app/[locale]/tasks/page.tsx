@@ -5,6 +5,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
 import {useSession} from '@/lib/use-session';
 import {AppHeader} from '@/components/app-header';
+import {statusLabel} from '@/lib/labels';
 
 type Task = { id: string; projectId: string; title: string; status: string; dueDate: string | null };
 const STATUSES = ['Todo', 'InProgress', 'Done'];
@@ -35,7 +36,7 @@ export default function TasksPage() {
           <h1>{t('tasksTitle')}</h1>
         </div>
         {updateStatus.isError && <div className="alert-error" role="alert">{t('statusUpdateFailed')}</div>}
-        {tasks.isPending && <p className="muted">{t('loadingTasks')}</p>}
+        {tasks.isPending && <p className="loading-line">{t('loadingTasks')}</p>}
         {tasks.isError && <div className="alert-error" role="alert">{t('tasksFailed')}</div>}
         {tasks.data && tasks.data.length === 0 && <p className="empty">{t('noTasks')}</p>}
         {tasks.data && tasks.data.length > 0 && (
@@ -50,11 +51,12 @@ export default function TasksPage() {
                   <td>{task.dueDate ? new Date(task.dueDate).toLocaleDateString(locale) : '—'}</td>
                   <td>
                     <select
+                      className="styled"
                       aria-label={t('status')}
                       value={task.status}
                       onChange={(e) => updateStatus.mutate({ id: task.id, status: e.target.value })}
                     >
-                      {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                      {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, t)}</option>)}
                     </select>
                   </td>
                 </tr>
