@@ -14,6 +14,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
     public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<DashboardReport> DashboardReports => Set<DashboardReport>();
+    public DbSet<RequestComment> RequestComments => Set<RequestComment>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +65,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.Property(r => r.RoleScope).HasMaxLength(20);
             entity.Property(r => r.MetricKey).HasMaxLength(100);
+        });
+        modelBuilder.Entity<RequestComment>(entity =>
+        {
+            entity.Property(c => c.Body).HasMaxLength(2000);
+            entity.HasOne(c => c.Request).WithMany().HasForeignKey(c => c.RequestId);
+            entity.HasOne(c => c.Author).WithMany().HasForeignKey(c => c.AuthorId);
+        });
+        modelBuilder.Entity<AuditEntry>(entity =>
+        {
+            entity.Property(e => e.Action).HasMaxLength(50);
+            entity.Property(e => e.EntityType).HasMaxLength(50);
+            entity.HasIndex(e => new { e.EntityType, e.EntityId });
         });
         modelBuilder.Entity<Notification>(entity =>
         {

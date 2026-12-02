@@ -122,7 +122,7 @@ users.MapGet("/", (AppDbContext db) =>
         .Select(u => new UserSummary(u.Id, u.Name, u.Email, u.Role.ToString(), u.CreatedAt))
         .ToList()));
 
-users.MapPatch("/{id:guid}/role", async (Guid id, UpdateRoleRequest request, AppDbContext db) =>
+users.MapPatch("/{id:guid}/role", async (Guid id, UpdateRoleRequest request, HttpContext http, AppDbContext db) =>
 {
     if (!Enum.TryParse<Role>(request.Role, ignoreCase: true, out var role))
         return Results.BadRequest(new { error = "Unknown role." });
@@ -131,6 +131,7 @@ users.MapPatch("/{id:guid}/role", async (Guid id, UpdateRoleRequest request, App
         return Results.NotFound();
     user.Role = role;
     user.UpdatedAt = DateTime.UtcNow;
+    db.AuditEntries.Add(new AuditEntry { ActorId = http.User.UserId(), Action = "role_change", EntityType = "user", EntityId = id, Detail = role.ToString() });
     await db.SaveChangesAsync();
     return Results.Ok(new UserSummary(user.Id, user.Name, user.Email, user.Role.ToString(), user.CreatedAt));
 });
@@ -217,6 +218,7 @@ requests.MapPost("/{id:guid}/decision", async (Guid id, DecideRequest request, H
         Approved = request.Approve,
         Note = request.Note?.Trim() ?? "",
     });
+    db.AuditEntries.Add(new AuditEntry { ActorId = managerId, Action = request.Approve ? "request_approved" : "request_rejected", EntityType = "request", EntityId = id, Detail = request.Note ?? "" });
     db.Notifications.Add(new Notification
     {
         UserId = serviceRequest.CustomerId,
@@ -267,12 +269,13 @@ projects.MapGet("/", (HttpContext http, AppDbContext db) =>
         .Select(p => new ProjectDto(p.Id, p.Name, p.Description, p.Status.ToString(), p.Progress)).ToList());
 });
 
-projects.MapPost("/", async (CreateProjectRequest request, AppDbContext db) =>
+projects.MapPost("/", async (CreateProjectRequest request, HttpContext http, AppDbContext db) =>
 {
     if (string.IsNullOrWhiteSpace(request.Name))
         return Results.BadRequest(new { error = "A name is required." });
     var project = new Project { Name = request.Name.Trim(), Description = request.Description?.Trim() ?? "" };
     db.Projects.Add(project);
+    db.AuditEntries.Add(new AuditEntry { ActorId = http.User.UserId(), Action = "project_created", EntityType = "project", EntityId = project.Id, Detail = project.Name });
     await db.SaveChangesAsync();
     return Results.Created($"/projects/{project.Id}", new ProjectDto(project.Id, project.Name, project.Description, project.Status.ToString(), project.Progress));
 }).RequireAuthorization("ManagerOrAdmin");
@@ -442,6 +445,52 @@ reports.MapGet("/", (AppDbContext db) =>
     Results.Ok(db.DashboardReports.OrderByDescending(r => r.GeneratedAt).Take(100)
         .Select(r => new ReportDto(r.MetricKey, r.Value, r.GeneratedAt)).ToList()));
 
+
+requests.MapGet("/{id:guid}/comments", (Guid id, HttpContext http, AppDbContext db) =>
+{
+    var serviceRequest = db.ServiceRequests.Find(id);
+    if (serviceRequest is null) return Results.NotFound();
+    var userId = http.User.UserId();
+    var role = http.User.Role();
+    if (serviceRequest.CustomerId != userId && role is not ("Manager" or "Admin"))
+        return Results.Forbid();
+    return Results.Ok(db.RequestComments.Where(c => c.RequestId == id)
+        .OrderBy(c => c.CreatedAt).AsEnumerable()
+        .Select(c => new CommentDto(c.Id, c.Author.Name, c.Body, c.CreatedAt)).ToList());
+});
+
+requests.MapPost("/{id:guid}/comments", async (Guid id, AddCommentRequest request, HttpContext http, AppDbContext db) =>
+{
+    var serviceRequest = db.ServiceRequests.Find(id);
+    if (serviceRequest is null) return Results.NotFound();
+    var userId = http.User.UserId();
+    var role = http.User.Role();
+    if (serviceRequest.CustomerId != userId && role is not ("Manager" or "Admin"))
+        return Results.Forbid();
+    if (string.IsNullOrWhiteSpace(request.Body))
+        return Results.BadRequest(new { error = "A comment body is required." });
+    var comment = new RequestComment { RequestId = id, AuthorId = userId, Body = request.Body.Trim() };
+    db.RequestComments.Add(comment);
+    var notifyUserId = serviceRequest.CustomerId == userId
+        ? db.Users.Where(u => u.Role == Role.Manager || u.Role == Role.Admin).Select(u => u.Id).FirstOrDefault()
+        : serviceRequest.CustomerId;
+    if (notifyUserId != Guid.Empty)
+        db.Notifications.Add(new Notification
+        {
+            UserId = notifyUserId,
+            Type = "request_comment",
+            Message = "New comment on a request.",
+        });
+    await db.SaveChangesAsync();
+    var author = db.Users.Find(userId)!;
+    return Results.Created($"/requests/{id}/comments/{comment.Id}", new CommentDto(comment.Id, author.Name, comment.Body, comment.CreatedAt));
+});
+
+app.MapGet("/audit", (HttpContext http, AppDbContext db) =>
+    Results.Ok(db.AuditEntries.OrderByDescending(e => e.CreatedAt).Take(200)
+        .Select(e => new AuditDto(e.Action, e.EntityType, e.EntityId, e.Detail, e.CreatedAt)).ToList()))
+    .RequireAuthorization(RolePolicies.Admin);
+
 static ServiceRequestDto ToDto(ServiceRequest r, string productName) =>
     new(r.Id, r.CustomerId, productName, r.Quantity, r.Status.ToString(), r.CreatedAt);
 
@@ -468,5 +517,9 @@ public sealed record LoginRequest(string Email, string Password);
 public sealed record UpdateRoleRequest(string Role);
 public sealed record AuthResponse(string Token, Guid UserId, string Name, string Email, string Role);
 public sealed record UserSummary(Guid Id, string Name, string Email, string Role, DateTime CreatedAt);
+
+public sealed record AddCommentRequest(string Body);
+public sealed record CommentDto(Guid Id, string Author, string Body, DateTime CreatedAt);
+public sealed record AuditDto(string Action, string EntityType, Guid EntityId, string Detail, DateTime CreatedAt);
 
 public partial class Program { }
