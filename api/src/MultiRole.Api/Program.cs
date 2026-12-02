@@ -59,7 +59,7 @@ else
     builder.Services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase("multirole-dev"));
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins((builder.Configuration["Cors__Origins"] ?? "http://localhost:3000").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    .WithOrigins((builder.Configuration["Cors:Origins"] ?? "http://localhost:3000").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
