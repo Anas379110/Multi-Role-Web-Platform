@@ -1,20 +1,39 @@
-# Multi-Role and Permission Web Platform
-**Multi-Role Business Web Application Platform** · Category: Web / App
+# Multi-Role Business Web Application Platform
 
-> The source code is not published in this repository.
+A multi-role operations platform (admin, manager, employee, customer) for a fictional services company, **Masar Operations**. One login, four role-specific workspaces, with authorization enforced in the API on every endpoint.
 
-## Project Overview
-Multi-role platform (manager, employee, client) with 99.8% uptime.
+## Stack
 
-## Highlights
-- Next.js App Router SSR/ISR for SEO
-- AWS ECS Fargate + RDS + ElastiCache + CloudFront
-- Slack alerts + automatic rollback
+- **Frontend:** Next.js (App Router, SSR/ISR) + TypeScript + TanStack Query + next-intl (English/Arabic, full RTL)
+- **API:** ASP.NET Core 8, JWT auth, policy-based RBAC, EF Core
+- **Database:** PostgreSQL (Neon free tier in production)
+- **Cache:** Redis (co-located in the API container; ephemeral by design)
+- **CI/CD:** GitHub Actions (build, test, Docker image, deploy hooks)
+- **Hosting:** Vercel (frontend) + Render (API, Docker) + Neon (database) — zero cost, see [DECISIONS.md](./DECISIONS.md)
 
-## Role
-Web/Application Developer: built the web application end-to-end, from the frontend through backend services and integrations.
+## Repository layout
 
-## Technologies Used
-Next.js, TypeScript, ASP.NET Core, PostgreSQL, Redis, Docker, AWS, TanStack Query
+```
+api/          ASP.NET Core solution (src + tests)
+frontend/     Next.js application
+docs/         Planning and reference notes
+.github/      CI workflows
+```
 
-Details in [TECHSTACK.md](./TECHSTACK.md).
+## Documentation
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — components, data flow, RBAC model
+- [DECISIONS.md](./DECISIONS.md) — stack and hosting decisions with alternatives
+- [TECHSTACK.md](./TECHSTACK.md) — pinned versions and services
+
+## Local development
+
+```bash
+# API (requires .NET 8 SDK)
+cd api && dotnet restore && dotnet test
+
+# Frontend (requires Node 22)
+cd frontend && npm install && npm run build
+```
+
+All seeded data is fictional.

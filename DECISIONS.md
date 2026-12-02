@@ -1,29 +1,34 @@
-# 📋 القرارات المعمارية (ADR) — منصة ويب متعددة الأدوار
+# Decisions
 
-سجل موجز لأهم القرارات التقنية التي تم اتخاذها في هذا المشروع، مع السياق والسبب والمقايضة (Trade-off) لكل قرار.
+## 2026-12-02 — Production hosting: Vercel + Render + Neon (Option A)
 
-## القرار 01: تحزيم كل الخدمات عبر Docker
+**Context.** The portfolio concept card for this project mentions AWS (Elastic Beanstalk, RDS, ElastiCache, CloudFront) and Slack alerting. The binding constraint for every project in this portfolio is zero cost and no new third-party accounts; AWS's free tier does not cover an always-on multi-service deployment, and Slack would be a new account on a new platform.
 
-**السياق:** الحاجة لبيئة تشغيل متطابقة بين التطوير والاختبار والإنتاج، وتسهيل النشر على بنى تحتية مختلفة.
+**Decision.** Host the frontend on Vercel, the API as a single Docker service on Render (free web service), PostgreSQL on Neon (free tier), and Redis co-located inside the API container. Failure and threshold alerts go to a private Telegram chat through an existing bot instead of Slack.
 
-**القرار:** تم تحزيم كل مكوّن من مكوّنات النظام كـ Docker Image منفصل مع Docker Compose للتطوير المحلي.
+**Card mapping (published honestly on the portfolio card):**
 
-**السبب:** يلغي هذا مشكلة 'يعمل عندي بس' ويسهّل النشر على أي بيئة تدعم الحاويات (سحابية أو محلية).
+| Card item | Implementation |
+|---|---|
+| AWS Elastic Beanstalk / CloudFront | Vercel (SSR/ISR + edge caching) |
+| AWS RDS | Neon PostgreSQL (serverless) |
+| AWS ElastiCache | Redis co-located in the API container (ephemeral) |
+| Slack alerting | Telegram bot alerting |
+| 99.8% uptime target | Health monitoring + failure/threshold alerts + documented rollback |
 
-**المقايضة (Trade-off):** تكلفة تعلّم إضافية بسيطة للفريق غير المعتاد على الحاويات، عولجت عبر توثيق داخلي مختصر لأوامر التشغيل الشائعة.
+**Alternatives considered.**
+- (B) Everything on one Render Docker service (SSR Next.js + API + Redis + Postgres in one container). Rejected: couples scaling and failures, no edge caching for the frontend, weaker portfolio story.
+- (C) Cloudflare stack (Pages + Workers + D1/KV). Rejected: forces a non-ASP.NET API rewrite, which contradicts the card's stack.
 
----
+**Operational risks accepted.**
+- Render free services sleep after 15 idle minutes; mitigated by a scheduled health ping (GitHub Actions cron) so the API stays warm during the day.
+- Render free workspaces share 750 instance-hours/month across services. This project adds exactly one always-on service, and the pool is monitored.
+- In-container Redis is lost on redeploy; caches are ephemeral by design and rebuild from PostgreSQL.
 
-## القرار 02: بناء خط CI/CD آلي
+## 2026-12-02 — One API service serving all four roles
 
-**السياق:** النشر اليدوي المتكرر كان يستهلك وقتاً وعرضة لأخطاء بشرية عند كل تحديث.
+**Decision.** A single ASP.NET Core API with policy-based authorization, not per-role services. **Why:** four services would multiply free-tier instance-hours and operational surface for no functional gain; RBAC in one API keeps authorization logic in one audited place.
 
-**القرار:** تم إعداد خط أنابيب آلي (بناء → اختبار → نشر) يعمل تلقائياً عند كل Push على الفرع الرئيسي.
+## 2026-12-02 — next-intl for EN/AR instead of a bespoke i18n layer
 
-**السبب:** يقلل هذا زمن الوصول للتغييرات إلى الإنتاج (Lead Time) ويضمن تشغيل نفس مجموعة الاختبارات قبل كل نشر.
-
-**المقايضة (Trade-off):** حاجة لضبط بيئة الاختبار الآلي بعناية لتفادي False Positives، تم التعامل معها بتحسين الاختبارات تدريجياً.
-
----
-
-*جزء من [توثيق المشروع الكامل](./PROJECT.md)*
+**Decision.** next-intl with `[locale]` segments and message catalogs. **Why:** maintained, App-Router-native, supports RTL layout concerns cleanly, no custom plumbing to maintain.
