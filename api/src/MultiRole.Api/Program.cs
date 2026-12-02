@@ -33,6 +33,7 @@ builder.Services.AddAuthorization(options =>
 {
     foreach (var role in RolePolicies.All)
         options.AddPolicy(role, policy => policy.RequireRole(role));
+    options.AddPolicy("ManagerOrAdmin", policy => policy.RequireRole("Manager", "Admin"));
 });
 
 builder.Services.AddHealthChecks();
@@ -122,7 +123,133 @@ users.MapPatch("/{id:guid}/role", async (Guid id, UpdateRoleRequest request, App
     return Results.Ok(new UserSummary(user.Id, user.Name, user.Email, user.Role.ToString(), user.CreatedAt));
 });
 
+var products = app.MapGroup("/products").RequireAuthorization();
+
+products.MapGet("/", (AppDbContext db) =>
+    Results.Ok(db.Products.Where(p => p.Active)
+        .Select(p => new ProductSummary(p.Id, p.Name, p.Description, p.Price))
+        .ToList()));
+
+products.MapPost("/", async (CreateProductRequest request, AppDbContext db) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Name) || request.Price < 0)
+        return Results.BadRequest(new { error = "A name and a non-negative price are required." });
+    var product = new Product
+    {
+        Name = request.Name.Trim(),
+        Description = request.Description?.Trim() ?? "",
+        Price = request.Price,
+    };
+    db.Products.Add(product);
+    await db.SaveChangesAsync();
+    return Results.Created($"/products/{product.Id}", new ProductSummary(product.Id, product.Name, product.Description, product.Price));
+}).RequireAuthorization("ManagerOrAdmin");
+
+var requests = app.MapGroup("/requests").RequireAuthorization();
+
+requests.MapPost("/", async (CreateServiceRequestRequest request, HttpContext http, AppDbContext db) =>
+{
+    var customerId = Guid.Parse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? http.User.FindFirst("sub")!.Value);
+    var product = await db.Products.FindAsync(request.ProductId);
+    if (product is null || !product.Active)
+        return Results.BadRequest(new { error = "Unknown or inactive product." });
+    if (request.Quantity < 1)
+        return Results.BadRequest(new { error = "Quantity must be at least 1." });
+
+    var serviceRequest = new ServiceRequest
+    {
+        CustomerId = customerId,
+        ProductId = product.Id,
+        Quantity = request.Quantity,
+    };
+    db.ServiceRequests.Add(serviceRequest);
+    await db.SaveChangesAsync();
+    return Results.Created($"/requests/{serviceRequest.Id}", ToDto(serviceRequest, product.Name));
+});
+
+requests.MapGet("/mine", (HttpContext http, AppDbContext db) =>
+{
+    var customerId = Guid.Parse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? http.User.FindFirst("sub")!.Value);
+    return Results.Ok(db.ServiceRequests.Where(r => r.CustomerId == customerId)
+        .OrderByDescending(r => r.CreatedAt)
+        .AsEnumerable()
+        .Select(r => ToDto(r, r.Product.Name))
+        .ToList());
+});
+
+requests.MapGet("/", (AppDbContext db) =>
+    Results.Ok(db.ServiceRequests.OrderByDescending(r => r.CreatedAt)
+        .AsEnumerable()
+        .Select(r => ToDto(r, r.Product.Name))
+        .ToList()))
+    .RequireAuthorization("ManagerOrAdmin");
+
+requests.MapPost("/{id:guid}/decision", async (Guid id, DecideRequest request, HttpContext http, AppDbContext db) =>
+{
+    var managerId = Guid.Parse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? http.User.FindFirst("sub")!.Value);
+    var serviceRequest = await db.ServiceRequests.Include(r => r.Product).SingleOrDefaultAsync(r => r.Id == id);
+    if (serviceRequest is null)
+        return Results.NotFound();
+    if (serviceRequest.Status != RequestStatus.Pending)
+        return Results.Conflict(new { error = "This request has already been decided." });
+
+    serviceRequest.Status = request.Approve ? RequestStatus.Approved : RequestStatus.Rejected;
+    serviceRequest.UpdatedAt = DateTime.UtcNow;
+    db.RequestApprovals.Add(new RequestApproval
+    {
+        RequestId = serviceRequest.Id,
+        ManagerId = managerId,
+        Approved = request.Approve,
+        Note = request.Note?.Trim() ?? "",
+    });
+    db.Notifications.Add(new Notification
+    {
+        UserId = serviceRequest.CustomerId,
+        Type = "request_decision",
+        Message = $"Your request for {serviceRequest.Product.Name} was {(request.Approve ? "approved" : "rejected")}.",
+    });
+    await db.SaveChangesAsync();
+    return Results.Ok(ToDto(serviceRequest, serviceRequest.Product.Name));
+}).RequireAuthorization("ManagerOrAdmin");
+
+var notifications = app.MapGroup("/notifications").RequireAuthorization();
+
+notifications.MapGet("/mine", (HttpContext http, AppDbContext db) =>
+{
+    var userId = Guid.Parse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? http.User.FindFirst("sub")!.Value);
+    return Results.Ok(db.Notifications.Where(n => n.UserId == userId)
+        .OrderByDescending(n => n.CreatedAt)
+        .Select(n => new NotificationDto(n.Id, n.Type, n.Message, n.Read, n.CreatedAt))
+        .ToList());
+});
+
+notifications.MapPost("/{id:guid}/read", async (Guid id, HttpContext http, AppDbContext db) =>
+{
+    var userId = Guid.Parse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? http.User.FindFirst("sub")!.Value);
+    var notification = await db.Notifications.FindAsync(id);
+    if (notification is null || notification.UserId != userId)
+        return Results.NotFound();
+    notification.Read = true;
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
 app.Run();
+
+static ServiceRequestDto ToDto(ServiceRequest r, string productName) =>
+    new(r.Id, r.CustomerId, productName, r.Quantity, r.Status.ToString(), r.CreatedAt);
+
+public sealed record CreateProductRequest(string Name, string? Description, decimal Price);
+public sealed record ProductSummary(Guid Id, string Name, string Description, decimal Price);
+public sealed record CreateServiceRequestRequest(Guid ProductId, int Quantity);
+public sealed record DecideRequest(bool Approve, string? Note);
+public sealed record ServiceRequestDto(Guid Id, Guid CustomerId, string Product, int Quantity, string Status, DateTime CreatedAt);
+public sealed record NotificationDto(Guid Id, string Type, string Message, bool Read, DateTime CreatedAt);
 
 public sealed record RegisterRequest(string Name, string Email, string Password);
 public sealed record LoginRequest(string Email, string Password);
