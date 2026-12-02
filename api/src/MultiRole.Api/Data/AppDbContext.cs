@@ -10,6 +10,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<RequestApproval> RequestApprovals => Set<RequestApproval>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
+    public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
+    public DbSet<DashboardReport> DashboardReports => Set<DashboardReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +39,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.HasOne(a => a.Request).WithMany().HasForeignKey(a => a.RequestId);
             entity.HasOne(a => a.Manager).WithMany().HasForeignKey(a => a.ManagerId);
+        });
+        modelBuilder.Entity<Project>(entity =>
+        {
+            entity.Property(p => p.Name).HasMaxLength(200);
+            entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+        });
+        modelBuilder.Entity<ProjectAssignment>(entity =>
+        {
+            entity.HasIndex(a => new { a.ProjectId, a.EmployeeId }).IsUnique();
+            entity.Property(a => a.RoleOnProject).HasMaxLength(100);
+            entity.HasOne(a => a.Project).WithMany().HasForeignKey(a => a.ProjectId);
+            entity.HasOne(a => a.Employee).WithMany().HasForeignKey(a => a.EmployeeId);
+        });
+        modelBuilder.Entity<ProjectTask>(entity =>
+        {
+            entity.Property(t => t.Title).HasMaxLength(300);
+            entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+            entity.HasOne(t => t.Project).WithMany().HasForeignKey(t => t.ProjectId);
+            entity.HasOne(t => t.Assignee).WithMany().HasForeignKey(t => t.AssigneeId);
+        });
+        modelBuilder.Entity<DashboardReport>(entity =>
+        {
+            entity.Property(r => r.RoleScope).HasMaxLength(20);
+            entity.Property(r => r.MetricKey).HasMaxLength(100);
         });
         modelBuilder.Entity<Notification>(entity =>
         {
