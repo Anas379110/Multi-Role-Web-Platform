@@ -40,7 +40,9 @@ export default function AdminUsersPage() {
     <>
       <AppHeader session={session as Session} />
       <main>
-        <h1>{t('title')}</h1>
+        <div className="page-head">
+          <h1>{t('title')}</h1>
+        </div>
         {updateRole.isError && <div className="alert-error" role="alert">{t('roleUpdateFailed')}</div>}
         {users.isPending && <p className="muted">{t('loading')}</p>}
         {users.isError && <div className="alert-error" role="alert">{t('loadFailed')}</div>}
