@@ -2,6 +2,52 @@
   "home": {
     "title": "Masar Operations",
     "subtitle": "Multi-role operations platform",
-    "description": "One login. Four workspaces: admin, manager, employee and customer."
+    "description": "One login. Four workspaces: admin, manager, employee and customer.",
+    "signIn": "Sign in"
+  },
+  "nav": {
+    "brand": "Masar Operations",
+    "dashboard": "Dashboard",
+    "users": "Users",
+    "localeSwitch": "العربية",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "failed": "Sign-in failed. Check your email and password."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "loading": "Loading your workspace…",
+    "loadFailed": "Could not load your dashboard.",
+    "stats": {
+      "users": "Users",
+      "products": "Active products",
+      "pendingRequests": "Pending requests",
+      "activeProjects": "Active projects",
+      "openTasks": "Open tasks",
+      "projects": "Projects",
+      "unreadNotifications": "Unread notifications",
+      "myRequests": "My requests"
+    },
+    "notifications": "Notifications",
+    "noNotifications": "No notifications yet.",
+    "markRead": "Mark read"
+  },
+  "users": {
+    "title": "User management",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "joined": "Joined",
+    "loading": "Loading users…",
+    "loadFailed": "Could not load users.",
+    "empty": "No users yet.",
+    "roleUpdated": "Role updated.",
+    "roleUpdateFailed": "Could not update the role."
   }
 }

@@ -3,6 +3,7 @@ import {NextIntlClientProvider} from 'next-intl';
 import {setRequestLocale, getMessages} from 'next-intl/server';
 import {notFound} from 'next/navigation';
 import {routing} from '@/i18n/routing';
+import {Providers} from '@/components/providers';
 import '../globals.css';
 
 export function generateStaticParams() {
@@ -24,7 +25,7 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       <body>
-        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}><Providers>{children}</Providers></NextIntlClientProvider>
       </body>
     </html>
   );
