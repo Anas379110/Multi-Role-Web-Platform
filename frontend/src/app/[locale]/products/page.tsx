@@ -31,7 +31,9 @@ export default function ProductsPage() {
     <>
       <AppHeader session={session} />
       <main>
-        <h1>{t('productsTitle')}</h1>
+        <div className="page-head">
+          <h1>{t('productsTitle')}</h1>
+        </div>
         {products.isPending && <p className="muted">{t('loadingProducts')}</p>}
         {products.isError && <div className="alert-error" role="alert">{t('productsFailed')}</div>}
         {products.data && products.data.length === 0 && <p className="empty">{t('noProducts')}</p>}
@@ -40,7 +42,7 @@ export default function ProductsPage() {
             <div className="card" key={p.id}>
               <h2>{p.name}</h2>
               {p.description && <p className="muted">{p.description}</p>}
-              <p><strong>{p.price}</strong></p>
+              <p className="price">{p.price}</p>
               {request.isError && <div className="alert-error" role="alert">{t('requestFailed')}</div>}
               <form
                 onSubmit={(e) => {

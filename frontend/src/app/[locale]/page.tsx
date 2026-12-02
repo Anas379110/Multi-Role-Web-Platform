@@ -6,11 +6,13 @@ export default async function HomePage({params}: {params: Promise<{locale: strin
   const t = await getTranslations({locale, namespace: 'home'});
 
   return (
-    <main>
-      <h1>{t('title')}</h1>
-      <p className="muted">{t('subtitle')}</p>
-      <p>{t('description')}</p>
-      <p><a className="button" href={`/${locale}/login`}>{t('signIn')}</a></p>
+    <main className="hero">
+      <div className="hero-inner">
+        <span className="hero-badge">{t('subtitle')}</span>
+        <h1>{t('title')}</h1>
+        <p className="hero-desc">{t('description')}</p>
+        <p><a className="button" href={`/${locale}/login`}>{t('signIn')}</a></p>
+      </div>
     </main>
   );
 }

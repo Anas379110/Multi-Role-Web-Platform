@@ -11,6 +11,7 @@ type AuthResponse = { token: string };
 
 export default function LoginPage() {
   const t = useTranslations('login');
+  const tHome = useTranslations('home');
   const locale = useLocale();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -32,7 +33,9 @@ export default function LoginPage() {
   return (
     <div className="auth-layout">
       <div className="card auth-card">
+        <span className="brand-mark" aria-hidden="true">م</span>
         <h1>{t('title')}</h1>
+        <p className="auth-sub">{tHome('subtitle')}</p>
         {login.isError && <div className="alert-error" role="alert">{t('failed')}</div>}
         <form onSubmit={onSubmit}>
           <div className="field">

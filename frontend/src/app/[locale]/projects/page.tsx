@@ -72,7 +72,9 @@ export default function ProjectsPage() {
     <>
       <AppHeader session={session} />
       <main>
-        <h1>{t('projectsTitle')}</h1>
+        <div className="page-head">
+          <h1>{t('projectsTitle')}</h1>
+        </div>
         <div className="card" style={{ marginBottom: 'var(--space-6)' }}>
           <h2>{t('newProject')}</h2>
           {error && <div className="alert-error" role="alert">{error}</div>}

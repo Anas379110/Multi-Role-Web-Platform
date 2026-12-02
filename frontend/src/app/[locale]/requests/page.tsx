@@ -27,7 +27,9 @@ export default function MyRequestsPage() {
     <>
       <AppHeader session={session} />
       <main>
-        <h1>{t('myRequestsTitle')}</h1>
+        <div className="page-head">
+          <h1>{t('myRequestsTitle')}</h1>
+        </div>
         {requests.isPending && <p className="muted">{t('loadingRequests')}</p>}
         {requests.isError && <div className="alert-error" role="alert">{t('requestsFailed')}</div>}
         {requests.data && requests.data.length === 0 && <p className="empty">{t('noRequests')}</p>}

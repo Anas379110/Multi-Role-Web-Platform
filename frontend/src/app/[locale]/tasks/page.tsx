@@ -31,7 +31,9 @@ export default function TasksPage() {
     <>
       <AppHeader session={session} />
       <main>
-        <h1>{t('tasksTitle')}</h1>
+        <div className="page-head">
+          <h1>{t('tasksTitle')}</h1>
+        </div>
         {updateStatus.isError && <div className="alert-error" role="alert">{t('statusUpdateFailed')}</div>}
         {tasks.isPending && <p className="muted">{t('loadingTasks')}</p>}
         {tasks.isError && <div className="alert-error" role="alert">{t('tasksFailed')}</div>}
