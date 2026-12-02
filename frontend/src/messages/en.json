@@ -138,6 +138,9 @@
     "statusDone": "Done",
     "productMonthly": "Monthly operations support",
     "productAutomation": "Process automation setup",
-    "productAudit": "Operations audit"
+    "productAudit": "Operations audit",
+    "productDescMonthly": "Ongoing support retainer for one department, billed monthly.",
+    "productDescAutomation": "Configuration of one automated approval or notification flow.",
+    "productDescAudit": "A structured review of one business workflow with a written findings report."
   }
 }

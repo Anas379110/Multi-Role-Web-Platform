@@ -138,6 +138,9 @@
     "statusDone": "منجزة",
     "productMonthly": "دعم العمليات الشهري",
     "productAutomation": "إعداد أتمتة العمليات",
-    "productAudit": "تدقيق العمليات"
+    "productAudit": "تدقيق العمليات",
+    "productDescMonthly": "دعم متواصل لقسم واحد بعقد شهري، بفوترة شهرية.",
+    "productDescAutomation": "تهيئة تدفق واحد للموافقات أو الإشعارات الآلية.",
+    "productDescAudit": "مراجعة منهجية لتدفق عمل واحد مع تقرير مكتوب بالنتائج."
   }
 }

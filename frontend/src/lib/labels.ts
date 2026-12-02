@@ -23,6 +23,17 @@ export function statusLabel(status: string, t: T): string {
   return key ? t(key) : status;
 }
 
+const PRODUCT_DESC_KEYS: Record<string, string> = {
+  'Ongoing support retainer for one department, billed monthly.': 'productDescMonthly',
+  'Configuration of one automated approval or notification flow.': 'productDescAutomation',
+  'A structured review of one business workflow with a written findings report.': 'productDescAudit',
+};
+
+export function productDescLabel(description: string, t: T): string {
+  const key = PRODUCT_DESC_KEYS[description];
+  return key ? t(key) : description;
+}
+
 export function productLabel(name: string, t: T): string {
   const key = PRODUCT_KEYS[name];
   return key ? t(key) : name;
