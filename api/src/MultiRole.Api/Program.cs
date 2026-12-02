@@ -43,6 +43,7 @@ builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer?>(_ =>
 {
     var cs = builder.Configuration["Redis:ConnectionString"];
+    if (string.IsNullOrWhiteSpace(cs) && builder.Environment.IsProduction()) cs = "localhost:6379";
     if (string.IsNullOrWhiteSpace(cs)) return null;
     var options = StackExchange.Redis.ConfigurationOptions.Parse(cs);
     options.AbortOnConnectFail = false;
@@ -59,6 +60,19 @@ else
 
 var app = builder.Build();
 
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        await TelegramAlert.Send(app.Configuration, $"multirole-api error: {ex.GetType().Name} on {context.Request.Path}");
+        throw;
+    }
+});
+
 // Seed the first admin only from environment configuration; never committed.
 using (var scope = app.Services.CreateScope())
 {
@@ -66,6 +80,22 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
     var adminEmail = app.Configuration["Seed:AdminEmail"];
     var adminPassword = app.Configuration["Seed:AdminPassword"];
+    if (app.Configuration["Seed:DemoData"] == "true" && !db.Products.Any())
+    {
+        db.Products.AddRange(
+            new Product { Name = "Operations audit", Description = "A structured review of one business workflow with a written findings report.", Price = 1200m },
+            new Product { Name = "Process automation setup", Description = "Configuration of one automated approval or notification flow.", Price = 2400m },
+            new Product { Name = "Monthly operations support", Description = "Ongoing support retainer for one department, billed monthly.", Price = 900m });
+        var demoPassword = app.Configuration["Seed:DemoPassword"] ?? adminPassword;
+        if (!string.IsNullOrWhiteSpace(demoPassword) && db.Users.Count(u => u.Role != Role.Admin) == 0)
+        {
+            db.Users.AddRange(
+                new User { Name = "Omar Khaled", Email = "omar.khaled@masar-operations.example", PasswordHash = PasswordHasher.Hash(demoPassword), Role = Role.Manager },
+                new User { Name = "Rana Saleh", Email = "rana.saleh@masar-operations.example", PasswordHash = PasswordHasher.Hash(demoPassword), Role = Role.Employee },
+                new User { Name = "Fadi Nasser", Email = "fadi.nasser@masar-operations.example", PasswordHash = PasswordHasher.Hash(demoPassword), Role = Role.Customer });
+        }
+        db.SaveChanges();
+    }
     if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword)
         && !db.Users.Any(u => u.Role == Role.Admin))
     {
