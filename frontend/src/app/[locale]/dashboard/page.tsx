@@ -66,7 +66,7 @@ export default function DashboardPage() {
         <div className="page-head">
           <h1>{t('title')}</h1>
         </div>
-        {dashboard.isPending && <p className="muted">{t('loading')}</p>}
+        {dashboard.isPending && <p className="loading-line">{t('loading')}</p>}
         {dashboard.isError && <div className="alert-error" role="alert">{t('loadFailed')}</div>}
         {dashboard.data && (
           <div className="grid-cards">

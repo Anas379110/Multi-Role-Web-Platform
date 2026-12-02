@@ -121,6 +121,18 @@
     "detail": "التفاصيل",
     "time": "الوقت",
     "description": "الوصف",
-    "price": "السعر"
+    "price": "السعر",
+    "statusPending": "قيد الانتظار",
+    "statusApproved": "تمت الموافقة",
+    "statusRejected": "مرفوض",
+    "statusActive": "نشط",
+    "statusOnHold": "متوقف مؤقتا",
+    "statusCompleted": "مكتمل",
+    "statusTodo": "بانتظار التنفيذ",
+    "statusInProgress": "قيد التنفيذ",
+    "statusDone": "منجزة",
+    "productMonthly": "دعم العمليات الشهري",
+    "productAutomation": "إعداد أتمتة العمليات",
+    "productAudit": "تدقيق العمليات"
   }
 }

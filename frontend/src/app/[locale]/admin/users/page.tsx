@@ -44,7 +44,7 @@ export default function AdminUsersPage() {
           <h1>{t('title')}</h1>
         </div>
         {updateRole.isError && <div className="alert-error" role="alert">{t('roleUpdateFailed')}</div>}
-        {users.isPending && <p className="muted">{t('loading')}</p>}
+        {users.isPending && <p className="loading-line">{t('loading')}</p>}
         {users.isError && <div className="alert-error" role="alert">{t('loadFailed')}</div>}
         {users.data && users.data.length === 0 && <p className="empty">{t('empty')}</p>}
         {users.data && users.data.length > 0 && (

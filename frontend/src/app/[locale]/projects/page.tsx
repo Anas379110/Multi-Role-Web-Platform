@@ -6,6 +6,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
 import {useSession} from '@/lib/use-session';
 import {AppHeader} from '@/components/app-header';
+import {statusLabel} from '@/lib/labels';
 
 type Project = { id: string; name: string; description: string; status: string; progress: number };
 type Employee = { id: string; name: string };
@@ -90,7 +91,7 @@ export default function ProjectsPage() {
             <button type="submit" className="button" disabled={createProject.isPending}>{t('create')}</button>
           </form>
         </div>
-        {projects.isPending && <p className="muted">{t('loadingProjects')}</p>}
+        {projects.isPending && <p className="loading-line">{t('loadingProjects')}</p>}
         {projects.isError && <div className="alert-error" role="alert">{t('projectsFailed')}</div>}
         {projects.data && projects.data.length === 0 && <p className="empty">{t('noProjects')}</p>}
         {projects.data?.map((p) => (
@@ -108,15 +109,17 @@ export default function ProjectsPage() {
                   onBlur={(e) => Number(e.target.value) !== p.progress && updateProject.mutate({ id: p.id, body: { progress: Number(e.target.value) } })}
                 />
                 <select
+                  className="styled"
                   aria-label={t('status')} value={p.status}
                   onChange={(e) => updateProject.mutate({ id: p.id, body: { status: e.target.value } })}
                 >
-                  {['Active', 'OnHold', 'Completed'].map((s) => <option key={s} value={s}>{s}</option>)}
+                  {['Active', 'OnHold', 'Completed'].map((s) => <option key={s} value={s}>{statusLabel(s, t)}</option>)}
                 </select>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)', flexWrap: 'wrap' }}>
               <select
+                className="styled"
                 aria-label={t('assignee')} value={assign[p.id]?.employeeId ?? ''}
                 onChange={(e) => setAssign({ ...assign, [p.id]: { employeeId: e.target.value, roleOnProject: assign[p.id]?.roleOnProject ?? '' } })}
               >
@@ -139,6 +142,7 @@ export default function ProjectsPage() {
                 style={{ flex: 1, minWidth: '10rem', minHeight: '2.75rem', padding: '0 var(--space-3)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius)', font: 'inherit' }}
               />
               <select
+                className="styled"
                 aria-label={t('assignee')} value={taskDraft[p.id]?.assigneeId ?? ''}
                 onChange={(e) => setTaskDraft({ ...taskDraft, [p.id]: { title: taskDraft[p.id]?.title ?? '', assigneeId: e.target.value } })}
               >

@@ -27,7 +27,7 @@ export default function AuditPage() {
         <div className="page-head">
           <h1>{t('auditTitle')}</h1>
         </div>
-        {audit.isPending && <p className="muted">{t('loadingAudit')}</p>}
+        {audit.isPending && <p className="loading-line">{t('loadingAudit')}</p>}
         {audit.isError && <div className="alert-error" role="alert">{t('auditFailed')}</div>}
         {audit.data && audit.data.length === 0 && <p className="empty">{t('noAudit')}</p>}
         {audit.data && audit.data.length > 0 && (

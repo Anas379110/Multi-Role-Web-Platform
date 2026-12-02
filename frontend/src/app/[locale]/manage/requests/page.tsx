@@ -7,8 +7,9 @@ import {api} from '@/lib/api';
 import {useSession} from '@/lib/use-session';
 import {AppHeader} from '@/components/app-header';
 import {CommentsThread} from '@/components/comments-thread';
+import {productLabel, statusLabel} from '@/lib/labels';
 
-type ServiceRequest = { id: string; customerId: string; product: string; quantity: number; status: string; createdAt: string };
+type ServiceRequest = { id: string; customerId: string; customerName: string; product: string; quantity: number; status: string; createdAt: string };
 
 export default function ManageRequestsPage() {
   const t = useTranslations('work');
@@ -38,16 +39,16 @@ export default function ManageRequestsPage() {
           <h1>{t('manageRequestsTitle')}</h1>
         </div>
         {decide.isError && <div className="alert-error" role="alert">{t('decisionFailed')}</div>}
-        {requests.isPending && <p className="muted">{t('loadingRequests')}</p>}
+        {requests.isPending && <p className="loading-line">{t('loadingRequests')}</p>}
         {requests.isError && <div className="alert-error" role="alert">{t('requestsFailed')}</div>}
         {requests.data && requests.data.length === 0 && <p className="empty">{t('noIncoming')}</p>}
         {requests.data?.map((r) => (
           <div className="card" key={r.id} style={{ marginBottom: 'var(--space-4)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
               <div>
-                <strong>{r.product}</strong> × {r.quantity}{' '}
-                <span className={`badge ${r.status === 'Approved' ? 'badge-success' : r.status === 'Rejected' ? 'badge-danger' : 'badge-warning'}`}>{r.status}</span>
-                <div className="muted">{t('customer')}: {r.customerId.slice(0, 8)} · {new Date(r.createdAt).toLocaleString(locale)}</div>
+                <strong>{productLabel(r.product, t)}</strong> × {r.quantity}{' '}
+                <span className={`badge ${r.status === 'Approved' ? 'badge-success' : r.status === 'Rejected' ? 'badge-danger' : 'badge-warning'}`}>{statusLabel(r.status, t)}</span>
+                <div className="muted">{t('customer')}: {r.customerName || r.customerId.slice(0, 8)} · {new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(r.createdAt))}</div>
               </div>
               <button type="button" className="button button-secondary" onClick={() => setOpen(open === r.id ? null : r.id)}>
                 {t('comments')}

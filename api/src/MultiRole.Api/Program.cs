@@ -230,6 +230,7 @@ requests.MapGet("/mine", (HttpContext http, AppDbContext db) =>
     return Results.Ok(db.ServiceRequests.Where(r => r.CustomerId == customerId)
         .OrderByDescending(r => r.CreatedAt)
         .Include(r => r.Product)
+        .Include(r => r.Customer)
         .AsEnumerable()
         .Select(r => ToDto(r, r.Product.Name))
         .ToList());
@@ -238,6 +239,7 @@ requests.MapGet("/mine", (HttpContext http, AppDbContext db) =>
 requests.MapGet("/", (AppDbContext db) =>
     Results.Ok(db.ServiceRequests.OrderByDescending(r => r.CreatedAt)
         .Include(r => r.Product)
+        .Include(r => r.Customer)
         .AsEnumerable()
         .Select(r => ToDto(r, r.Product.Name))
         .ToList()))
@@ -499,7 +501,7 @@ requests.MapGet("/{id:guid}/comments", (Guid id, HttpContext http, AppDbContext 
     if (serviceRequest.CustomerId != userId && role is not ("Manager" or "Admin"))
         return Results.Forbid();
     return Results.Ok(db.RequestComments.Where(c => c.RequestId == id)
-        .OrderBy(c => c.CreatedAt).AsEnumerable()
+        .OrderBy(c => c.CreatedAt).Include(c => c.Author).AsEnumerable()
         .Select(c => new CommentDto(c.Id, c.Author.Name, c.Body, c.CreatedAt)).ToList());
 });
 
@@ -536,7 +538,7 @@ app.MapGet("/audit", (HttpContext http, AppDbContext db) =>
     .RequireAuthorization(RolePolicies.Admin);
 
 static ServiceRequestDto ToDto(ServiceRequest r, string productName) =>
-    new(r.Id, r.CustomerId, productName, r.Quantity, r.Status.ToString(), r.CreatedAt);
+    new(r.Id, r.CustomerId, r.Customer?.Name ?? "", productName, r.Quantity, r.Status.ToString(), r.CreatedAt);
 
 app.Run();
 
@@ -553,7 +555,7 @@ public sealed record CreateProductRequest(string Name, string? Description, deci
 public sealed record ProductSummary(Guid Id, string Name, string Description, decimal Price);
 public sealed record CreateServiceRequestRequest(Guid ProductId, int Quantity);
 public sealed record DecideRequest(bool Approve, string? Note);
-public sealed record ServiceRequestDto(Guid Id, Guid CustomerId, string Product, int Quantity, string Status, DateTime CreatedAt);
+public sealed record ServiceRequestDto(Guid Id, Guid CustomerId, string CustomerName, string Product, int Quantity, string Status, DateTime CreatedAt);
 public sealed record NotificationDto(Guid Id, string Type, string Message, bool Read, DateTime CreatedAt);
 
 public sealed record RegisterRequest(string Name, string Email, string Password);
