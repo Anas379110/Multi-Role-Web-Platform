@@ -11,11 +11,19 @@ jobs:
     steps:
       - name: Ping API health
         run: |
-          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "https://${{ vars.API_HOST }}/health" || true)
-          echo "health status: $status"
+          # Render free cold starts can exceed 60s, so allow up to ~6 minutes
+          # across retries before calling it a failure. This keeps the alert
+          # meaningful (real outage only) instead of firing on every wake-up.
+          status=000
+          for i in 1 2 3; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 "https://${{ vars.API_HOST }}/health" || true)
+            echo "attempt $i health status: $status"
+            if [ "$status" = "200" ]; then break; fi
+            sleep 20
+          done
           if [ "$status" != "200" ]; then
             curl -s --max-time 10 -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
               -H 'Content-Type: application/json' \
-              -d "{\"chat_id\": \"${{ secrets.TELEGRAM_CHAT_ID }}\", \"text\": \"multirole-api health check failed: $status\"}" || true
+              -d "{\"chat_id\": \"${{ secrets.TELEGRAM_CHAT_ID }}\", \"text\": \"multirole-api health check failed after 3 attempts: $status\"}" || true
             exit 1
           fi
