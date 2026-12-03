@@ -16,8 +16,8 @@ jobs:
           # meaningful (real outage only) instead of firing on every wake-up.
           status=000
           for i in 1 2 3; do
-            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 120 "https://${{ vars.API_HOST || 'multirole-api.onrender.com' }}/health" || true)
-            echo "attempt $i health status: $status host: ${{ vars.API_HOST || 'multirole-api.onrender.com' }}"
+            status=$(curl -sS -L -o /dev/null -w "%{http_code}" --max-time 120 "https://multirole-api.onrender.com/health" || true)
+            echo "attempt $i health status: $status host: multirole-api.onrender.com"
             if [ "$status" = "200" ]; then break; fi
             sleep 20
           done
