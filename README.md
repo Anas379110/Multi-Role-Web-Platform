@@ -1,6 +1,6 @@
 # Multi-Role Business Web Application Platform
 
-A multi-role operations platform (admin, manager, employee, customer) for a fictional services company, **Masar Operations**. One login, four role-specific workspaces, with authorization enforced in the API on every endpoint.
+A multi-role operations platform (admin, manager, employee, customer) for a sample services company, **Masar Operations**. One login, four role-specific workspaces, with authorization enforced in the API on every endpoint.
 
 ## Stack
 
@@ -36,4 +36,8 @@ cd api && dotnet restore && dotnet test
 cd frontend && npm install && npm run build
 ```
 
-All seeded data is fictional.
+All seeded data is sample content.
+
+## Run with Docker
+
+`docker build -t multirole-api ./api && docker run -p 8080:8080 multirole-api` runs the API container. The image build is tested in CI on every push (see the `docker` workflow).
